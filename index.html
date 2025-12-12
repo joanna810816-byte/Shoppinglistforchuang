@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Shopping List Pro</title>
+    <style>
+        /* --- 1. CSS 變數設定 --- */
+        :root {
+            --bg-light: #FBF8F1;
+            --bg-secondary: #F0E6D2;
+            --color-primary: #A87C52;
+            --color-border: #D5C2A4;
+            --color-text: #4A4A4A;
+            --color-text-light: #8D8D8D;
+            --color-green-bg: #E3EFE3;
+            --color-green-text: #4E854E;
+            --shadow-soft: 0 4px 12px rgba(168, 124, 82, 0.08);
+        }
+
+        /* --- 2. 全局樣式 --- */
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-light);
+            color: var(--color-text);
+            margin: 0;
+            padding-top: 60px;
+            padding-bottom: 90px;
+        }
+
+        /* --- 3. Header & Content --- */
+        .app-header {
+            background-color: var(--color-primary);
+            color: white; padding: 15px 0; text-align: center;
+            position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .app-header h1 { margin: 0; font-size: 1.4rem; font-family: 'Georgia', serif; letter-spacing: 1px; }
+        .app-content { padding: 20px; }
+        .tab-content { display: none; animation: fadeIn 0.3s ease; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        h2 { font-size: 1.1rem; color: var(--color-primary); border-bottom: 2px solid var(--color-border); padding-bottom: 8px; margin-bottom: 20px; }
+        .add-button { width: 100%; padding: 14px; background-color: var(--color-primary); color: white; border: none; border-radius: 12px; font-size: 1rem; font-weight: bold; cursor: pointer; margin-bottom: 25px; box-shadow: var(--shadow-soft); }
+
+        /* --- 4. 購物清單項目 (重點修改區) --- */
+        .shopping-list { list-style: none; padding: 0; margin: 0; }
+        .list-item {
+            background-color: white; border-radius: 16px; padding: 15px; margin-bottom: 15px;
+            display: flex; align-items: flex-start; box-shadow: var(--shadow-soft);
+            border: 1px solid rgba(213, 194, 164, 0.3); position: relative;
+        }
+        .delete-btn { position: absolute; top: 10px; right: 10px; background: none; border: none; cursor: pointer; padding: 5px; z-index: 20; }
+        .delete-btn .icon-svg { width: 20px; height: 20px; stroke: #D5C2A4; }
+
+        /* 照片容器：設定為相對定位，作為堆疊的基準 */
+        .photo-upload-container {
+            width: 100px; height: 100px; flex-shrink: 0; margin-right: 15px;
+            background-color: #F8F4EC; border: 2px dashed var(--color-border); border-radius: 12px;
+            position: relative; /* 關鍵 */
+            overflow: hidden;
+        }
+
+        /* [修改] 預設佔位標籤 (相機圖示層)：z-index 較低 */
+        .photo-label {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; align-items: center; justify-content: center;
+            z-index: 5; /* 層級 5：顯示在背景之上 */
+            cursor: pointer;
+        }
+        .photo-icon { width: 32px; height: 32px; stroke: var(--color-primary); opacity: 0.6; }
+
+        /* [修改] 實際商品照片層：z-index 最高 */
+        .product-photo {
+            width: 100%; height: 100%; object-fit: cover;
+            position: absolute; top: 0; left: 0;
+            z-index: 10; /* 層級 10：確保蓋住相機圖示 */
+            cursor: pointer; background: white; /* 加上背景色確保不透明 */
+        }
+        .hidden-input { display: none; }
+        .hidden { display: none !important; }
+
+
+        /* --- 5. 其他介面細節 --- */
+        .item-details { flex-grow: 1; display: flex; flex-direction: column; gap: 8px; padding-right: 20px; }
+        .item-name-input { width: 65%; border: none; border-bottom: 1px dashed var(--color-border); font-size: 1.1rem; font-weight: 600; color: var(--color-text); padding: 4px 0; background: transparent; }
+        .status-btn { font-size: 0.75rem; padding: 4px 10px; border-radius: 20px; border: 1px solid var(--color-primary); background: transparent; color: var(--color-primary); cursor: pointer; }
+        .list-item.purchased { background-color: #FAFAFA; opacity: 0.8; }
+        .list-item.purchased .status-btn { background-color: var(--color-green-bg); color: var(--color-green-text); border-color: transparent; }
+        .list-item.purchased .item-name-input { text-decoration: line-through; color: var(--color-text-light); }
+        .fields-row { display: flex; flex-wrap: wrap; gap: 8px; }
+        .field-group { display: flex; align-items: center; background: var(--bg-light); padding: 4px 8px; border-radius: 8px; }
+        .field-group label { font-size: 0.8rem; color: var(--color-text-light); margin-right: 4px; }
+        .field-input { border: none; background: transparent; font-size: 0.9rem; color: var(--color-text); width: 45px; text-align: center; }
+        .note-input { width: 100%; border: none; background: var(--bg-light); padding: 8px; border-radius: 6px; font-size: 0.85rem; }
+
+        /* --- 6. 底部導航 & Modal --- */
+        .bottom-nav { display: flex; position: fixed; bottom: 0; left: 0; right: 0; height: 70px; background-color: #FCFDFD; border-top: 1px solid #EFE6D8; z-index: 50; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; text-decoration: none; width: 50%; color: #C0B2A0; }
+        .nav-item.active { color: var(--color-primary); }
+        .nav-item .icon-svg { width: 24px; height: 24px; stroke: currentColor; stroke-width: 2; fill: none; }
+        .label { font-size: 11px; margin-top: 5px; }
+        .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.9); align-items: center; justify-content: center; }
+        .modal.show { display: flex; }
+        .modal-content { max-width: 95%; max-height: 90%; object-fit: contain; }
+        .close-modal { position: absolute; top: 20px; right: 30px; color: white; font-size: 40px; cursor: pointer;}
+    </style>
+</head>
+<body>
+
+    <header class="app-header"><h1>Shopping List</h1></header>
+
+    <main class="app-content">
+        <div id="drugstore-tab" class="tab-content active">
+            <h2>藥妝清單</h2>
+            <button class="add-button" onclick="addNewItem('drugstore-list')">+ 新增藥妝</button>
+            <ul class="shopping-list" id="drugstore-list"></ul>
+        </div>
+        <div id="souvenir-tab" class="tab-content">
+            <h2>伴手禮清單</h2>
+            <button class="add-button" onclick="addNewItem('souvenir-list')">+ 新增伴手禮</button>
+            <ul class="shopping-list" id="souvenir-list"></ul>
+        </div>
+    </main>
+
+    <nav class="bottom-nav">
+        <a href="#drugstore-tab" class="nav-item active">
+            <svg class="icon-svg" viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+            <span class="label">藥妝</span>
+        </a>
+        <a href="#souvenir-tab" class="nav-item">
+            <svg class="icon-svg" viewBox="0 0 24 24"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path></svg>
+            <span class="label">伴手禮</span>
+        </a>
+    </nav>
+
+    <div id="photo-modal" class="modal">
+        <span class="close-modal">&times;</span>
+        <img class="modal-content" id="modal-img">
+    </div>
+
+    <script>
+        // --- IndexedDB 管理器 (保持不變) ---
+        const DB_NAME = 'ShoppingDB'; const DB_VERSION = 1; const STORE_NAME = 'items'; let db;
+        const initDB = () => { return new Promise((resolve, reject) => { const request = indexedDB.open(DB_NAME, DB_VERSION); request.onupgradeneeded = (e) => { const db = e.target.result; if (!db.objectStoreNames.contains(STORE_NAME)) { db.createObjectStore(STORE_NAME, { keyPath: 'id' }); } }; request.onsuccess = (e) => { db = e.target.result; resolve(db); }; request.onerror = (e) => reject(e.target.error); }); };
+        const saveToDB = (item) => { const transaction = db.transaction([STORE_NAME], 'readwrite'); transaction.objectStore(STORE_NAME).put(item); };
+        const removeFromDB = (id) => { const transaction = db.transaction([STORE_NAME], 'readwrite'); transaction.objectStore(STORE_NAME).delete(id); };
+        const getAllFromDB = () => { return new Promise((resolve) => { const transaction = db.transaction([STORE_NAME], 'readonly'); const request = transaction.objectStore(STORE_NAME).getAll(); request.onsuccess = () => resolve(request.result); }); };
+
+        // --- UI 操作 ---
+        const navItems = document.querySelectorAll('.nav-item'); const tabContents = document.querySelectorAll('.tab-content');
+        navItems.forEach(item => { item.addEventListener('click', function(e) { e.preventDefault(); navItems.forEach(nav => nav.classList.remove('active')); tabContents.forEach(tab => tab.classList.remove('active')); this.classList.add('active'); document.getElementById(this.getAttribute('href').substring(1)).classList.add('active'); }); });
+
+        function addNewItem(listId, data = null) {
+            const list = document.getElementById(listId);
+            const id = data ? data.id : Date.now() + Math.random().toString(36).substr(2, 9);
+            const li = document.createElement('li');
+            li.className = `list-item ${data && data.purchased ? 'purchased' : ''}`;
+            li.dataset.id = id;
+
+            // [修改] 更新了 HTML 結構，使用 CSS class 控制樣式，不再使用行內樣式
+            li.innerHTML = `
+                <button class="delete-btn" onclick="deleteItem('${id}', this)">
+                    <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                </button>
+                <div class="photo-upload-container">
+                    <label for="file-${id}" class="photo-label ${data && data.photo ? 'hidden' : ''}">
+                        <svg class="icon-svg photo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                    </label>
+                    <input type="file" id="file-${id}" accept="image/*" class="hidden-input" onchange="handleImageUpload('${id}', this)">
+                    <img src="${data ? data.photo || '' : ''}" class="product-photo ${data && data.photo ? '' : 'hidden'}" onclick="openModal(this)">
+                </div>
+                <div class="item-details">
+                    <div class="title-row">
+                        <input type="text" class="item-name-input" value="${data ? data.name : ''}" placeholder="輸入商品名稱" oninput="updateItemData('${id}')">
+                        <button class="status-btn" onclick="toggleStatus('${id}', this)">${data && data.purchased ? '✓ 已買' : '待買'}</button>
+                    </div>
+                    <div class="fields-row">
+                        <div class="field-group"><label>¥</label><input type="number" class="field-input price" value="${data ? data.price : ''}" oninput="updateItemData('${id}')"></div>
+                        <div class="field-group">
+                            <select class="field-input qty" onchange="updateItemData('${id}')">
+                                ${[1,2,3,4,5].map(n => `<option value="${n}" ${data && data.qty == n ? 'selected' : ''}>${n}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="field-group">
+                            <select class="field-input type" onchange="updateItemData('${id}')">
+                                <option value="自用" ${data && data.type == '自用' ? 'selected' : ''}>自用</option>
+                                <option value="代購" ${data && data.type == '代購' ? 'selected' : ''}>代購</option>
+                            </select>
+                        </div>
+                    </div>
+                    <input type="text" class="note-input" value="${data ? data.note : ''}" placeholder="備註..." oninput="updateItemData('${id}')">
+                </div>
+            `;
+            list.prepend(li);
+            if (!data) updateItemData(id, listId);
+        }
+
+        function updateItemData(id, listId = null) {
+            const li = document.querySelector(`[data-id="${id}"]`);
+            if (!li) return;
+            const item = {
+                id: id,
+                listId: listId || li.closest('ul').id,
+                name: li.querySelector('.item-name-input').value,
+                purchased: li.classList.contains('purchased'),
+                price: li.querySelector('.price').value,
+                qty: li.querySelector('.qty').value,
+                type: li.querySelector('.type').value,
+                note: li.querySelector('.note-input').value,
+                photo: li.querySelector('.product-photo').src.startsWith('data:') ? li.querySelector('.product-photo').src : null
+            };
+            saveToDB(item);
+        }
+
+        function handleImageUpload(id, input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const li = document.querySelector(`[data-id="${id}"]`);
+                    const img = li.querySelector('.product-photo');
+                    img.src = e.target.result;
+                    img.classList.remove('hidden');
+                    li.querySelector('.photo-label').classList.add('hidden');
+                    updateItemData(id);
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function toggleStatus(id, btn) { const li = btn.closest('.list-item'); li.classList.toggle('purchased'); btn.textContent = li.classList.contains('purchased') ? '✓ 已買' : '待買'; updateItemData(id); }
+        function deleteItem(id, btn) { if (confirm("確定刪除？")) { removeFromDB(id); btn.closest('.list-item').remove(); } }
+
+        const modal = document.getElementById('photo-modal'); const modalImg = document.getElementById('modal-img');
+        function openModal(img) { if (img.src) { modal.classList.add('show'); modalImg.src = img.src; } }
+        document.querySelector('.close-modal').onclick = () => modal.classList.remove('show');
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            await initDB();
+            const savedItems = await getAllFromDB();
+            if (savedItems.length > 0) {
+                savedItems.sort((a, b) => a.id.localeCompare ? a.id.localeCompare(b.id) : a.id - b.id);
+                savedItems.forEach(item => addNewItem(item.listId, item));
+            } else {
+                addNewItem('drugstore-list');
+            }
+        });
+    </script>
+</body>
+</html>
